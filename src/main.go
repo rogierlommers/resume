@@ -18,14 +18,12 @@ import (
 func main() {
 	accessLogs := accessLogsEnabled(os.Getenv("ACCESS_LOGS"))
 	record404Visits := record404VisitsEnabled(os.Getenv("RECORD_404_VISITS"))
-	visitsUsername := os.Getenv("VISITS_USERNAME")
-	visitsToken := os.Getenv("VISITS_TOKEN")
 	visits, closeVisits, err := configuredVisitsStorage(os.Getenv("VISITS_DB_PATH"))
 	if err != nil {
 		logrus.WithError(err).Fatal("failed to configure visits storage")
 	}
 	defer closeVisits()
-	router := newRouterWithConfig(http.Dir("assets"), accessLogs, record404Visits, visitsUsername, visitsToken, visits)
+	router := newRouterWithConfig(http.Dir("assets"), accessLogs, record404Visits, visits)
 
 	address := os.Getenv("ADDRESS")
 	if address == "" {
@@ -34,7 +32,7 @@ func main() {
 	logrus.WithFields(logrus.Fields{
 		"access_logs":       accessLogs,
 		"record_404_visits": record404Visits,
-		"visits_dashboard":  visitsUsername != "" && visitsToken != "",
+		"visits_dashboard":  true,
 		"visits_sqlite":     os.Getenv("VISITS_DB_PATH") != "",
 	}).Info("server features configured")
 
@@ -85,23 +83,17 @@ func newRouter(assets http.FileSystem) http.Handler {
 		assets,
 		accessLogsEnabled(os.Getenv("ACCESS_LOGS")),
 		record404VisitsEnabled(os.Getenv("RECORD_404_VISITS")),
-		os.Getenv("VISITS_USERNAME"),
-		os.Getenv("VISITS_TOKEN"),
 		newVisitStore(),
 	)
 }
 
-func newRouterWithConfig(assets http.FileSystem, accessLogs, record404Visits bool, visitsUsername, visitsToken string, visits visitsStorage) http.Handler {
+func newRouterWithConfig(assets http.FileSystem, accessLogs, record404Visits bool, visits visitsStorage) http.Handler {
 	router := http.NewServeMux()
-	visitsAuth := newVisitsAuth(visitsUsername, visitsToken)
 	router.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok\n"))
 	})
-	router.HandleFunc("GET /visits", visitsHandler(visits, visitsAuth))
-	router.HandleFunc("GET /visits/login", visitsLoginHandler(visitsAuth))
-	router.HandleFunc("POST /visits/login", visitsLoginHandler(visitsAuth))
-	router.HandleFunc("POST /visits/logout", visitsLogoutHandler(visitsAuth))
+	router.HandleFunc("GET /visits", visitsHandler(visits))
 	router.HandleFunc("GET /visits.css", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
