@@ -55,57 +55,20 @@ jobs:
         with:
           context: .
           push: true
+          # 1.0.<run number>: a semver tag that only goes up, so tools like What's Up Docker can see new releases.
           tags: |
-            rogierlommers/resume:${{ github.sha }}
+            rogierlommers/resume:1.0.${{ github.run_number }}
             rogierlommers/resume:latest
+          labels: |
+            org.opencontainers.image.title=resume
+            org.opencontainers.image.version=1.0.${{ github.run_number }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
 
       - name: Smoke test image
         run: |
-          docker run -d --name resume-smoke-test -p 18080:8080 rogierlommers/resume:${{ github.sha }}
+          docker run -d --name resume-smoke-test -p 18080:8080 rogierlommers/resume:1.0.${{ github.run_number }}
           trap 'docker rm -f resume-smoke-test' EXIT
           sleep 1
           curl --fail --silent --show-error http://127.0.0.1:18080/healthz
 
-  deploy:
-    name: "Deploy and verify"
-    runs-on: ubuntu-latest
-    needs: build-and-push-image
-
-    steps:
-
-      # More info: https://github.com/tailscale/github-action
-      - name: Tailscale
-        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
-        with:
-          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
-          tags: tag:ci
-
-      - name: Configure SSH
-        run: |
-          mkdir -p ~/.ssh/
-          echo "$SSH_KEY" > ~/.ssh/ssh.key
-          chmod 600 ~/.ssh/ssh.key
-          tailscale ip -4 services | xargs ssh-keyscan -H >> ~/.ssh/known_hosts
-          cat >>~/.ssh/config <<END
-          Host services
-            HostName $(tailscale ip -4 services)
-            User $SSH_USER
-            IdentityFile ~/.ssh/ssh.key
-            StrictHostKeyChecking yes
-            Port 22
-          END
-        env:
-          SSH_USER: ${{ secrets.SSH_USER }}
-          SSH_KEY: ${{ secrets.SSH_KEY }}
-
-      - name: Run docker-compose commands
-        run: ssh services "cd /srv/local && docker pull rogierlommers/resume:${GITHUB_SHA} && docker tag rogierlommers/resume:${GITHUB_SHA} rogierlommers/resume:latest && docker compose up -d --pull never resume"
-        env:
-          GITHUB_SHA: ${{ github.sha }}
-
-      - name: Verify deployment
-        run: curl --fail --silent --show-error --retry 5 --retry-delay 5 https://rogier.lommers.org/healthz
-
-      - name: Run tailscale logout
-        run: sudo tailscale logout

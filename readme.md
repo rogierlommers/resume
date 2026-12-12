@@ -26,13 +26,13 @@ Build the Linux binary used in the container image:
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ./bin/resume ./src/*.go
 ```
 
-Build and push both a commit-tagged and `latest` Docker image. Docker Hub credentials are required:
+Build the binary and a local `rogierlommers/resume:local` Docker image. Nothing is pushed; only CI publishes images:
 
 ```bash
 ./build.sh
 ```
 
-To build without pushing, run the binary build command above followed by `docker build -t rogierlommers/resume:local .`. The Docker build requires `bin/resume` to exist.
+To build only the image, run `docker build -t rogierlommers/resume:local .`. The Docker build requires `bin/resume` to exist.
 
 # Tests
 
@@ -43,6 +43,10 @@ go test -race ./...
 ```
 
 The health endpoint is available at `/healthz` and returns `ok` when the server is running.
+
+# Deployment
+
+Every push to `main` builds, tests and smoke-tests the image, then publishes `rogierlommers/resume:1.0.<run number>` and `rogierlommers/resume:latest` to Docker Hub. The `1.0.<run number>` tag only goes up. The pipeline does not deploy anything itself: What's Up Docker on the server sees each new `1.0.x` tag and rolls it out. CI needs only the `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` secrets.
 
 # build status
 
