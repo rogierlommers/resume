@@ -2,10 +2,7 @@ module github.com/rogierlommers/resume
 
 go 1.26.0
 
-require (
-	github.com/sirupsen/logrus v1.10.2
-	modernc.org/sqlite v1.64.0
-)
+require modernc.org/sqlite v1.64.0
 
 require (
 	github.com/dustin/go-humanize v1.1.0 // indirect

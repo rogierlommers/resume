@@ -5,14 +5,13 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"testing"
 	"testing/fstest"
 	"time"
-
-	"github.com/sirupsen/logrus"
 )
 
 func TestAccessLogsEnabled(t *testing.T) {
@@ -175,17 +174,10 @@ func TestNewRouterServesAssets(t *testing.T) {
 
 func TestResponseMiddlewareAccessLogFields(t *testing.T) {
 	var output bytes.Buffer
-	logger := logrus.StandardLogger()
-	originalOutput := logger.Out
-	originalFormatter := logger.Formatter
-	originalLevel := logger.Level
-	logger.SetOutput(&output)
-	logger.SetFormatter(&logrus.JSONFormatter{})
-	logger.SetLevel(logrus.InfoLevel)
+	originalLogger := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&output, nil)))
 	t.Cleanup(func() {
-		logger.SetOutput(originalOutput)
-		logger.SetFormatter(originalFormatter)
-		logger.SetLevel(originalLevel)
+		slog.SetDefault(originalLogger)
 	})
 
 	handler := responseMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"html/template"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"sort"
@@ -11,8 +12,6 @@ import (
 	"sync"
 	"time"
 	"unsafe"
-
-	"github.com/sirupsen/logrus"
 )
 
 const (
@@ -395,7 +394,7 @@ func visitsHandler(store visitsStorage) http.HandlerFunc {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		snapshot, err := store.Snapshot(time.Now())
 		if err != nil {
-			logrus.WithError(err).Error("failed to load visits")
+			slog.Error("failed to load visits", "error", err)
 			http.Error(w, "failed to load visits", http.StatusInternalServerError)
 			return
 		}

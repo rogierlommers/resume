@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/netip"
@@ -11,16 +12,17 @@ import (
 	"strings"
 	"syscall"
 	"time"
-
-	"github.com/sirupsen/logrus"
 )
 
 func main() {
+	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stdout, nil)))
+
 	accessLogs := accessLogsEnabled(os.Getenv("ACCESS_LOGS"))
 	record404Visits := record404VisitsEnabled(os.Getenv("RECORD_404_VISITS"))
 	visits, closeVisits, err := configuredVisitsStorage(os.Getenv("VISITS_DB_PATH"))
 	if err != nil {
-		logrus.WithError(err).Fatal("failed to configure visits storage")
+		slog.Error("failed to configure visits storage", "error", err)
+		os.Exit(1)
 	}
 	defer closeVisits()
 	router := newRouterWithConfig(http.Dir("assets"), accessLogs, record404Visits, visits)
@@ -29,12 +31,12 @@ func main() {
 	if address == "" {
 		address = ":8080"
 	}
-	logrus.WithFields(logrus.Fields{
-		"access_logs":       accessLogs,
-		"record_404_visits": record404Visits,
-		"visits_dashboard":  true,
-		"visits_sqlite":     os.Getenv("VISITS_DB_PATH") != "",
-	}).Info("server features configured")
+	slog.Info("server features configured",
+		"access_logs", accessLogs,
+		"record_404_visits", record404Visits,
+		"visits_dashboard", true,
+		"visits_sqlite", os.Getenv("VISITS_DB_PATH") != "",
+	)
 
 	server := &http.Server{
 		Addr:              address,
@@ -44,7 +46,7 @@ func main() {
 		IdleTimeout:       60 * time.Second,
 	}
 
-	logrus.Infof("serving on http://localhost%s", address)
+	slog.Info("serving on http://localhost" + address)
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 	go func() {
@@ -52,14 +54,13 @@ func main() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		if err := server.Shutdown(ctx); err != nil {
-			logrus.WithError(err).Error("failed to shut down server gracefully")
+			slog.Error("failed to shut down server gracefully", "error", err)
 		}
 	}()
 
 	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-		logrus.WithFields(logrus.Fields{
-			"address": address,
-		}).WithError(err).Fatal("failed to start server")
+		slog.Error("failed to start server", "address", address, "error", err)
+		os.Exit(1)
 	}
 }
 
@@ -73,7 +74,7 @@ func configuredVisitsStorage(databasePath string) (visitsStorage, func(), error)
 	}
 	return store, func() {
 		if err := store.Close(); err != nil {
-			logrus.WithError(err).Error("failed to close visits database")
+			slog.Error("failed to close visits database", "error", err)
 		}
 	}, nil
 }
@@ -158,23 +159,23 @@ func responseMiddleware(next http.Handler, accessLogs, record404Visits bool, vis
 				UserAgent:     r.UserAgent(),
 				Referer:       r.Referer(),
 			}); err != nil {
-				logrus.WithError(err).Error("failed to record visit")
+				slog.Error("failed to record visit", "error", err)
 			}
 		}
 		if accessLogs {
-			logrus.WithFields(logrus.Fields{
-				"method":         r.Method,
-				"path":           r.URL.Path,
-				"status":         status,
-				"duration":       duration.String(),
-				"duration_ms":    float64(duration.Microseconds()) / 1000,
-				"response_bytes": writer.bytes,
-				"remote_ip":      clientAddress,
-				"host":           r.Host,
-				"protocol":       r.Proto,
-				"user_agent":     r.UserAgent(),
-				"referer":        sanitizeReferer(r.Referer()),
-			}).Info("request completed")
+			slog.Info("request completed",
+				"method", r.Method,
+				"path", r.URL.Path,
+				"status", status,
+				"duration", duration.String(),
+				"duration_ms", float64(duration.Microseconds())/1000,
+				"response_bytes", writer.bytes,
+				"remote_ip", clientAddress,
+				"host", r.Host,
+				"protocol", r.Proto,
+				"user_agent", r.UserAgent(),
+				"referer", sanitizeReferer(r.Referer()),
+			)
 		}
 	})
 }
