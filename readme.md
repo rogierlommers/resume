@@ -48,6 +48,6 @@ The health endpoint is available at `/healthz` and returns `ok` when the server 
 
 Every push to `main` builds, tests and smoke-tests the image, then publishes `rogierlommers/resume:1.0.<run number>` and `rogierlommers/resume:latest` to Docker Hub. The `1.0.<run number>` tag only goes up. The pipeline does not deploy anything itself: What's Up Docker on the server sees each new `1.0.x` tag, sends an email about it, and the update is then applied from the WUD UI. CI needs only the `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` secrets.
 
-# build status
+# build status badges
 
 [![Build and push image](https://github.com/rogierlommers/resume/actions/workflows/docker-image.yml/badge.svg)](https://github.com/rogierlommers/resume/actions/workflows/docker-image.yml)
